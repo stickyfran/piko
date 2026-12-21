@@ -1,0 +1,13 @@
+[versions]
+morphe-patcher = "2.8.2"
+morphe-patches-library = "2.3.3"
+#noinspection GradleDependency
+smali = "a68ae1212f"
+shadow = "9.6.1"
+
+[libraries]
+morphe-patches-library = { module = "app.morphe:morphe-patches-library", version.ref = "morphe-patches-library" }
+
+[plugins]
+android-library = { id = "com.android.library" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
