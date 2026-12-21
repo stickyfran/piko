@@ -364,7 +364,7 @@ private fun patchManifest(disablePush: Boolean, disableBrowserSandbox: Boolean) 
             }
         }
 
-        for (tagName in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
+        for (tagName in listOf("activity", "activity-alias", "service", "receiver")) {
             val components = appNode.getElementsByTagName(tagName)
             for (i in 0 until components.length) {
                 val element = components.item(i) as Element
@@ -373,12 +373,25 @@ private fun patchManifest(disablePush: Boolean, disableBrowserSandbox: Boolean) 
                 when {
                     name in disabledComponents -> element.disableComponent()
                     // Never silently leak a component from a blocked daemon process into
-                    // the main process: disable services/receivers/providers and only move
+                    // the main process: disable services/receivers and only move
                     // activities (e.g. Honolulu camera UI) to the main process.
                     process in blockedProcesses && tagName != "activity" && tagName != "activity-alias" ->
                         element.disableComponent()
                     process in blockedProcesses -> element.removeAttribute("android:process")
                 }
+            }
+        }
+
+        // Content providers marked enabled=false are still instantiated by ActivityThread
+        // on some Android builds during process bind. Remove them from the manifest
+        // completely so disabled/missing classes cannot crash startup.
+        val providers = appNode.getElementsByTagName("provider")
+        for (i in providers.length - 1 downTo 0) {
+            val element = providers.item(i) as Element
+            val name = element.getAttribute("android:name")
+            val process = element.getAttribute("android:process")
+            if (name in disabledComponents || process in blockedProcesses) {
+                element.parentNode.removeChild(element)
             }
         }
     }
