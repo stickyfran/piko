@@ -10,6 +10,7 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.anyInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -92,6 +93,8 @@ private val ANALYTICS_COMPONENTS = setOf(
     "com.google.android.gms.analytics.AnalyticsService",
     "com.google.android.gms.analytics.AnalyticsJobService",
     "com.google.android.gms.analytics.AnalyticsReceiver",
+    "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService",
+    "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
     "com.facebook.analytics2.logger.GooglePlayUploadService",
     "com.facebook.analytics2.logger.service.LollipopUploadSafeService",
     "com.facebook.analytics2.logger.legacy.uploader.LollipopUploadService",
@@ -103,6 +106,7 @@ private val ANALYTICS_COMPONENTS = setOf(
 
 private val TRACKING_PROVIDERS = setOf(
     "com.facebook.usdidsdk.provider.UsdidValuesProvider",
+    "com.instagram.liteprovider.usdid.UsdidValuesProvider",
     "com.instagram.liteprovider.v2.FirstPartyUserValuesLiteProviderV2",
     "com.instagram.contentprovider.AsyncFamilyAppsUserValuesProvider",
     "com.instagram.contentprovider.InstallReferrerProvider",
@@ -119,9 +123,13 @@ private val BACKGROUND_COMPONENTS = setOf(
     "com.instagram.basel.vulkanprobe.BaselVulkanProbeWorkerService",
     "com.facebook.cameracore.mediapipeline.asyncscripting.AsyncScriptingService",
     "com.instagram.lockscreen.honolulu.logging.HonoluluCameraLoggingService",
-    // Background jobs, warm-up, sync and boot receivers.
+    // Background jobs, warm-up, sync, on-device ML, gallery scanner and boot/screen receivers.
     "com.instagram.backgroundsync.BackgroundSyncJobService",
     "com.instagram.contacts.ccu.impl.CCUJobService",
+    "com.facebook.papaya.fb.instagram.papaya.PapayaExecutionJobService",
+    "com.instagram.gallery.scanner.MediaScannerJobService",
+    "com.instagram.gallery.scanner.MediaScannerWorkerService",
+    "com.instagram.publisher.HeartbeatJobService",
     "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchSchedulerService",
     "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchTaskLifeService",
     "com.instagram.jobscheduler.SchedulerNetworkChangeReceiver",
@@ -137,15 +145,57 @@ private val BACKGROUND_COMPONENTS = setOf(
     "com.facebook.oxygen.preloads.sdk.firstparty.managedappcache.IsManagedAppFlag",
     "com.facebook.voltron.download.scheduledinstaller.OxygenScheduledInstallerJobService",
     "com.instagram.notifications.local.LocalNotificationBootReceiver",
+    "com.instagram.notifications.local.LocalNotificationAlarmReceiver",
+    "com.instagram.quicksnap.appwidget.QuickSnapWidgetUpdateReceiver",
+    "com.instagram.api.realtimepeak.LauncherSyncBootReceiver",
     "com.instagram.publisher.CopypastaConnectivityChangeReceiver",
     "com.instagram.push.InstagramAppUpgradeEventReceiver",
     "com.facebook.errorreporting.lacrima.detector.broadcast.SecureShutdownBootBroadcastReceiver",
-    // Generic WorkManager execution paths (keeps the app from doing generic background work).
+    "com.facebook.errorreporting.lacrima.detector.broadcast.ProtectedLockScreenBroadcastReceiver",
+    "com.facebook.errorreporting.lacrima.detector.broadcast.PublicLockScreenBroadcastReceiver",
+    "com.instagram.metacasper.receiverfeatures.SystemEventReceiver",
+    "com.instagram.metacasper.receiverfeatures.IgFbClientSignalStaticBroadcastReceiver",
+    "com.instagram.metacasper.receiverfeatures.IgPreloadsFbnsClientSignalStaticBroadcastReceiver",
+    "com.facebook.odinusecases.devicestatesnapshot.ig4a.PreloadsFbnsUnlockSignalReceiver",
+    "com.instagram.zero.wake.FbToIgZbdWakeReceiver",
+    // Wearables / Ray-Ban background services.
+    "com.instagram.direct.stella.StellaDirectMessagingService",
+    "com.facebook.wearable.mediastream.service.MediaStreamService",
+    "com.meta.wearable.acdc.sdk.service.ACDCRegistrationService",
+    // Generic WorkManager & ProfileInstaller execution paths.
     "androidx.work.impl.background.systemjob.SystemJobService",
     "androidx.work.impl.foreground.SystemForegroundService",
     "androidx.work.multiprocess.RemoteWorkManagerService",
     "androidx.work.impl.background.systemalarm.RescheduleReceiver",
     "androidx.work.impl.utils.ForceStopRunnable\$BroadcastReceiver",
+    "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+    "androidx.profileinstaller.ProfileInstallReceiver",
+)
+
+private val CROSS_APP_WAKEUP_COMPONENTS = setOf(
+    // Exported cross-app providers that allow WhatsApp/Facebook/Threads/Meta to wake Instagram.
+    "libraries.accessv2.src.provider.AccessLibraryContentProvider",
+    "com.instagram.contentprovider.users.impl.IgLoggedInUsersContentProvider",
+    "com.instagram.contentprovider.DeferredCurrentUserProvider",
+    "com.instagram.barcelona.feed.crossapp.contentprovider.ThreadsContentProvider",
+    "com.instagram.whatsapp.foabackuptoken.FoaBackupTokenProvider",
+    "com.instagram.contentprovider.DeferredDeeplinkProvider",
+    "com.instagram.barcelonaig.tixu.directtransfer.TixuDirectTransferProvider",
+    "com.instagram.barcelonaig.deferreddeeplink.TixuDeferredDeeplinkProvider",
+    "com.instagram.growth.xav.fifudeferreddeeplink.FifuDeferredDeeplinkProvider",
+    "com.instagram.quicksnap.viewer.seenstate.provider.QuickSnapSeenStateProvider",
+    "instagram.features.creation.drafts.contentprovider.ClipsDraftProvider",
+    "com.instagram.basel.integration.contentprovider.BaselContextProvider",
+    "instagram.features.creation.capture.quickcapture.openinbasel.carousel.transfer.FeedCarouselHandoffProvider",
+    // Exported cross-app services/receivers kept disabled so AppComponentManager cannot enable them.
+    "com.facebook.secure.usdid.signing.CrossSigningService",
+    "com.facebook.secure.usdid.signing.CrossSigningBroadcastReceiver",
+    "com.meta.mfa.service.MfaCrossAppServiceImpl",
+    "com.meta.trusteddevice.service.TrustedDeviceFoundationServiceImpl",
+    "com.fbpay.w3c.ipc.AutofillKeyFetchServiceImpl",
+    "com.instagram.fbpay.w3c.ipc.IsReadyToPayServiceImpl",
+    "com.instagram.fbpay.w3c.ipc.FBPaymentServiceImpl",
+    "com.bloks.signatures.frontiergooglepayimpl.FrontierGooglePayCallbacksService",
 )
 
 private val PUSH_COMPONENTS = setOf(
@@ -154,6 +204,7 @@ private val PUSH_COMPONENTS = setOf(
     "com.facebook.mqtt.service.MqttServiceV2",
     "com.instagram.push.FbnsInitBroadcastReceiver",
     "com.instagram.notifications.push.fbns.IgPushSdkFbnsReceiverShim",
+    "com.instagram.push.fcm.customprovider.IgFirebaseInitProvider",
     "com.instagram.notifications.push.fcm.IgFirebaseMessagingService",
     "com.instagram.notifications.push.fcm.FcmListenerService",
     "com.instagram.notifications.push.fcm.GetFCMTokenAndRegisterWithServerGCMService",
@@ -291,16 +342,126 @@ private fun patchFalcoCallers() {
     }
 }
 
-private val RECEIVER_CLASSES = listOf(
-    "Lcom/instagram/push/FbnsInitBroadcastReceiver;",
-    "Lcom/instagram/appcomponentmanager/IgAppComponentReceiver;",
-    "Lcom/instagram/notifications/push/fbns/IgPushSdkFbnsReceiverShim;",
-    "Lcom/instagram/push/InstagramAppUpgradeEventReceiver;",
+private fun String.toClassDescriptor(): String = "L${replace('.', '/')};"
+
+private val EXTRA_NEUTRALIZED_RECEIVERS = setOf(
+    "com.instagram.push.FbnsInitBroadcastReceiver",
+    "com.instagram.appcomponentmanager.IgAppComponentReceiver",
+    "com.instagram.notifications.push.fbns.IgPushSdkFbnsReceiverShim",
+    "com.instagram.push.InstagramAppUpgradeEventReceiver",
+    "androidx.work.impl.background.systemalarm.RescheduleReceiver",
+    "androidx.work.impl.utils.ForceStopRunnable\$BroadcastReceiver",
+    "androidx.work.impl.diagnostics.DiagnosticsReceiver",
+    "androidx.profileinstaller.ProfileInstallReceiver",
+    "com.instagram.analytics.uploadscheduler.AnalyticsUploadAlarmReceiver",
+    "com.facebook.analytics2.fabric.onefabric.OneFabricUploadAlarmReceiver",
+    "com.google.android.gms.analytics.AnalyticsReceiver",
+    "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
+    "com.facebook.analytics2.logger.legacy.uploader.HighPriUploadRetryReceiver",
+    "com.instagram.common.analytics.phoneid.InstagramPhoneIdRequestReceiver",
+    "com.instagram.jobscheduler.SchedulerNetworkChangeReceiver",
+    "com.instagram.util.startup.appwarmer.KeepWarmReceiver",
+    "com.facebook.delayedworker.DelayedWorkerServiceReceiver",
+    "com.facebook.oxygen.preloads.sdk.firstparty.managedappcache.IsManagedAppReceiver",
+    "com.instagram.notifications.local.LocalNotificationBootReceiver",
+    "com.instagram.notifications.local.LocalNotificationAlarmReceiver",
+    "com.instagram.quicksnap.appwidget.QuickSnapWidgetUpdateReceiver",
+    "com.instagram.api.realtimepeak.LauncherSyncBootReceiver",
+    "com.instagram.publisher.CopypastaConnectivityChangeReceiver",
+    "com.facebook.errorreporting.lacrima.detector.broadcast.SecureShutdownBootBroadcastReceiver",
+    "com.facebook.errorreporting.lacrima.detector.broadcast.ProtectedLockScreenBroadcastReceiver",
+    "com.facebook.errorreporting.lacrima.detector.broadcast.PublicLockScreenBroadcastReceiver",
+    "com.instagram.metacasper.receiverfeatures.SystemEventReceiver",
+    "com.instagram.metacasper.receiverfeatures.IgFbClientSignalStaticBroadcastReceiver",
+    "com.instagram.metacasper.receiverfeatures.IgPreloadsFbnsClientSignalStaticBroadcastReceiver",
+    "com.facebook.odinusecases.devicestatesnapshot.ig4a.PreloadsFbnsUnlockSignalReceiver",
+    "com.instagram.zero.wake.FbToIgZbdWakeReceiver",
 )
 
-private fun patchReceivers() {
-    for (descriptor in RECEIVER_CLASSES) {
-        val classDef = mutableClassDefByOrNull(descriptor) ?: continue
+private val PUSH_RECEIVER_CLASSES = setOf(
+    "com.instagram.push.FbnsInitBroadcastReceiver",
+    "com.instagram.notifications.push.fbns.IgPushSdkFbnsReceiverShim",
+    "com.instagram.notifications.push.ADMMessageHandler\$Receiver",
+    "com.instagram.registrationpush.RegistrationPushAlarmReceiver",
+    "com.instagram.registrationpush.RegistrationPushActionReceiver",
+    "com.google.firebase.iid.FirebaseInstanceIdReceiver",
+)
+
+private val BACKGROUND_JOB_SERVICES = setOf(
+    "androidx.work.impl.background.systemjob.SystemJobService",
+    "com.instagram.backgroundsync.BackgroundSyncJobService",
+    "com.instagram.contacts.ccu.impl.CCUJobService",
+    "com.facebook.papaya.fb.instagram.papaya.PapayaExecutionJobService",
+    "com.instagram.gallery.scanner.MediaScannerJobService",
+    "com.instagram.publisher.HeartbeatJobService",
+    "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchSchedulerService",
+    "com.instagram.util.offline.BackgroundPrefetchJobService",
+    "com.facebook.oxygen.preloads.sdk.firstparty.managedappcache.IsManagedAppCacheJobService",
+    "com.facebook.voltron.download.scheduledinstaller.OxygenScheduledInstallerJobService",
+    "com.facebook.analytics2.fabric.onefabric.FFAlarmUploadJobService",
+    "com.google.android.gms.analytics.AnalyticsJobService",
+    "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService",
+    "com.facebook.analytics2.logger.service.LollipopUploadSafeService",
+    "com.facebook.analytics2.logger.legacy.uploader.LollipopUploadService",
+    "com.facebook.common.errorreporting.memory.service.jobschedulercompat.igsvc.DumperUploadService",
+)
+
+private val PUSH_JOB_SERVICES = setOf(
+    "com.instagram.notifications.push.fcm.GetFCMTokenAndRegisterWithServerLollipopService",
+    "com.instagram.notifications.push.fcm.RegisterPushPeriodicJobService",
+    "com.facebook.pushlite.PushLiteFallbackJobService",
+    "com.facebook.pushlite.PushLiteLollipopJobService",
+    "com.instagram.notifications.push.GCMJobService",
+    "com.instagram.notifications.push.ADMMessageJobHandler",
+)
+
+private val BACKGROUND_SERVICE_CLASSES = setOf(
+    "com.facebook.appcomponentmanager.AppComponentManagerService",
+    "com.facebook.browser.helium.preload.AppZygoteWarmerService",
+    "com.instagram.basel.vulkanprobe.BaselVulkanProbeWorkerService",
+    "com.facebook.cameracore.mediapipeline.asyncscripting.AsyncScriptingService",
+    "com.instagram.lockscreen.honolulu.logging.HonoluluCameraLoggingService",
+    "com.instagram.gallery.scanner.MediaScannerWorkerService",
+    "com.instagram.jobscheduler.bgfetch.scheduler.IgBgFetchTaskLifeService",
+    "com.instagram.util.startup.tracking.TaskLifeDetectingService",
+    "com.facebook.video.heroplayer.service.HeroKeepAliveService",
+    "com.facebook.delayedworker.DelayedWorkerService",
+    "com.facebook.oxygen.preloads.sdk.firstparty.managedappcache.IsManagedAppCacheService",
+    "com.instagram.direct.stella.StellaDirectMessagingService",
+    "com.facebook.wearable.mediastream.service.MediaStreamService",
+    "com.meta.wearable.acdc.sdk.service.ACDCRegistrationService",
+    "androidx.work.impl.foreground.SystemForegroundService",
+    "androidx.work.multiprocess.RemoteWorkManagerService",
+    "com.google.android.gms.analytics.AnalyticsService",
+    "com.facebook.analytics2.logger.GooglePlayUploadService",
+    "com.facebook.analytics2.logger.legacy.uploader.Analytics2UploadService",
+    "com.facebook.analytics2.logger.legacy.uploader.AlarmBasedUploadService",
+)
+
+private val PUSH_SERVICE_CLASSES = setOf(
+    "com.facebook.rti.push.service.FbnsService",
+    "com.facebook.rti.pushv2.inapp.InappFbnsService",
+    "com.facebook.mqtt.service.MqttServiceV2",
+    "com.instagram.notifications.push.fcm.IgFirebaseMessagingService",
+    "com.instagram.notifications.push.fcm.FcmListenerService",
+    "com.facebook.pushlite.tokenprovider.fcm.PushLiteFcmListenerService",
+    "com.facebook.pushlite.tokenprovider.fcm.PushLiteFirebaseMessagingService",
+    "com.google.firebase.messaging.FirebaseMessagingService",
+    "com.instagram.notifications.push.IgPushRegistrationService",
+    "com.instagram.notifications.push.BloksNotificationService",
+)
+
+private fun patchReceivers(disablePush: Boolean) {
+    val targets = buildSet {
+        addAll(EXTRA_NEUTRALIZED_RECEIVERS)
+        if (!disablePush) {
+            removeAll(PUSH_RECEIVER_CLASSES)
+        } else {
+            addAll(PUSH_RECEIVER_CLASSES)
+        }
+    }
+    for (className in targets) {
+        val classDef = mutableClassDefByOrNull(className.toClassDescriptor()) ?: continue
         val method = classDef.methods.firstOrNull { candidate ->
             candidate.implementation != null &&
                 candidate.name == "onReceive" &&
@@ -310,7 +471,93 @@ private fun patchReceivers() {
     }
 }
 
-private fun patchManifest(disablePush: Boolean, disableBrowserSandbox: Boolean) {
+private fun patchJobServices(disablePush: Boolean) {
+    val targets = buildSet {
+        addAll(BACKGROUND_JOB_SERVICES)
+        if (disablePush) addAll(PUSH_JOB_SERVICES)
+    }
+    for (className in targets) {
+        val classDef = mutableClassDefByOrNull(className.toClassDescriptor()) ?: continue
+        val method = classDef.methods.firstOrNull { candidate ->
+            candidate.implementation != null &&
+                candidate.name == "onStartJob" &&
+                candidate.returnType == "Z" &&
+                candidate.parameterTypes == listOf("Landroid/app/job/JobParameters;")
+        } ?: continue
+        method.addInstructions(
+            0,
+            """
+                const/4 v0, 0x0
+                return v0
+            """.trimIndent(),
+        )
+    }
+}
+
+private fun neutralizeServiceClass(descriptor: String, includeOnCreate: Boolean = false) {
+    val classDef = mutableClassDefByOrNull(descriptor) ?: return
+    if (includeOnCreate) {
+        classDef.methods.firstOrNull { candidate ->
+            candidate.implementation != null &&
+                candidate.name == "onCreate" &&
+                candidate.returnType == "V" &&
+                candidate.parameterTypes.isEmpty()
+        }?.addInstruction(0, "return-void")
+    }
+    classDef.methods.firstOrNull { candidate ->
+        candidate.implementation != null &&
+            candidate.name == "onStartCommand" &&
+            candidate.returnType == "I" &&
+            candidate.parameterTypes == listOf("Landroid/content/Intent;", "I", "I")
+    }?.addInstructions(
+        0,
+        """
+            invoke-virtual/range {p0 .. p0}, Landroid/app/Service;->stopSelf()V
+            const/4 v0, 0x2
+            return v0
+        """.trimIndent(),
+    )
+    classDef.methods.firstOrNull { candidate ->
+        candidate.implementation != null &&
+            candidate.name == "onBind" &&
+            candidate.returnType == "Landroid/os/IBinder;" &&
+            candidate.parameterTypes == listOf("Landroid/content/Intent;")
+    }?.addInstructions(
+        0,
+        """
+            const/4 v0, 0x0
+            return-object v0
+        """.trimIndent(),
+    )
+}
+
+private fun patchServices(disablePush: Boolean) {
+    for (className in BACKGROUND_SERVICE_CLASSES) {
+        neutralizeServiceClass(className.toClassDescriptor())
+    }
+    if (disablePush) {
+        for (className in PUSH_SERVICE_CLASSES) {
+            neutralizeServiceClass(className.toClassDescriptor())
+        }
+        // InappFbnsService and FbnsService inherit onCreate/onStartCommand/onBind from a
+        // shared obfuscated AsyncService base class (only used by FBNS/MQTT services).
+        val inappFbnsSuper = mutableClassDefByOrNull(
+            "Lcom/facebook/rti/pushv2/inapp/InappFbnsService;",
+        )?.superclass
+        val fbnsSuper = mutableClassDefByOrNull(
+            "Lcom/facebook/rti/push/service/FbnsService;",
+        )?.superclass
+        if (inappFbnsSuper != null && inappFbnsSuper == fbnsSuper && inappFbnsSuper != "Landroid/app/Service;") {
+            neutralizeServiceClass(inappFbnsSuper, includeOnCreate = true)
+        }
+    }
+}
+
+private fun patchManifest(
+    disablePush: Boolean,
+    disableBrowserSandbox: Boolean,
+    disableCrossAppWakeups: Boolean,
+) {
     document("AndroidManifest.xml").use { document ->
         val root = document.documentElement
         val appNode = root.getElementsByTagName("application").item(0) as? Element
@@ -328,6 +575,7 @@ private fun patchManifest(disablePush: Boolean, disableBrowserSandbox: Boolean) 
             addAll(ANALYTICS_COMPONENTS)
             addAll(TRACKING_PROVIDERS)
             addAll(BACKGROUND_COMPONENTS)
+            if (disableCrossAppWakeups) addAll(CROSS_APP_WAKEUP_COMPONENTS)
             if (disablePush) addAll(PUSH_COMPONENTS)
             if (disableBrowserSandbox) addAll(SANDBOX_COMPONENTS)
         }
@@ -392,6 +640,14 @@ private fun patchManifest(disablePush: Boolean, disableBrowserSandbox: Boolean) 
             val process = element.getAttribute("android:process")
             if (name in disabledComponents || process in blockedProcesses) {
                 element.parentNode.removeChild(element)
+            } else if (name == "androidx.startup.InitializationProvider") {
+                val metadata = element.getElementsByTagName("meta-data")
+                for (j in metadata.length - 1 downTo 0) {
+                    val meta = metadata.item(j) as Element
+                    if (meta.getAttribute("android:name") == "androidx.profileinstaller.ProfileInstallerInitializer") {
+                        meta.parentNode.removeChild(meta)
+                    }
+                }
             }
         }
     }
@@ -402,7 +658,8 @@ val disableBackgroundAndTelemetryPatch =
     patch(
         name = "Disable background processes and telemetry",
         description = "Disables background daemons, analytics uploaders, Falco logging, " +
-            "tracking providers and forces component state refresh on every cold start.",
+            "tracking/cross-app providers, neutralizes JobServices/receivers/push services " +
+            "in bytecode and forces component state refresh on every cold start.",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -414,6 +671,13 @@ val disableBackgroundAndTelemetryPatch =
             description = "Also disables FBNS/MQTT/FCM push services and processes. " +
                 "Instagram notifications will stop working.",
         )
+        val disableCrossAppWakeups by booleanOption(
+            key = "disableCrossAppWakeups",
+            default = true,
+            title = "Disable cross-app Meta wakeups",
+            description = "Removes exported cross-app providers and disables cross-app services " +
+                "so WhatsApp, Facebook and Threads cannot wake Instagram in the background.",
+        )
         val disableBrowserSandbox by booleanOption(
             key = "disableBrowserSandbox",
             default = false,
@@ -423,11 +687,17 @@ val disableBackgroundAndTelemetryPatch =
         )
 
         execute {
+            val pushDisabled = disablePush == true
+            val sandboxDisabled = disableBrowserSandbox == true
+            val crossAppDisabled = disableCrossAppWakeups == true
+
             patchComponentRefresh()
-            patchManifest(disablePush == true, disableBrowserSandbox == true)
+            patchManifest(pushDisabled, sandboxDisabled, crossAppDisabled)
             patchUploaders()
             patchSamplingBridge()
             patchFalcoCallers()
-            patchReceivers()
+            patchReceivers(pushDisabled)
+            patchJobServices(pushDisabled)
+            patchServices(pushDisabled)
         }
     }
