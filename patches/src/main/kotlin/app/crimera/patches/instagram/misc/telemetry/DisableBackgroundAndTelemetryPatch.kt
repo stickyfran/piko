@@ -74,6 +74,52 @@ private object ComponentStartupFingerprint : Fingerprint(
 )
 
 /**
+ * Matches WorkManager's SystemJobScheduler.scheduleInternal(WorkSpec, int), preventing
+ * periodic workers (EmergencyPushPeriodicFetchWorker, OnDeviceDerivedAppHistoryWorker,
+ * IGFamilyAppLastUsedStatesLogWorker, KeyAttestationWorker, etc.) from ever being
+ * scheduled into Android's JobScheduler.
+ */
+private object SystemJobSchedulerScheduleFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/app/job/JobScheduler;",
+            name = "schedule",
+            returnType = "I",
+        ),
+        string("Unable to schedule work ID "),
+    ),
+)
+
+/**
+ * Matches the helper that enables InappFbnsService and starts it with Intent("Orca.START").
+ */
+private object FbnsStartServiceFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.facebook.rti.pushv2.inapp.InappFbnsService"),
+        string("Orca.START"),
+    ),
+)
+
+/**
+ * Matches the FBNS controller method that dynamically registers FbnsInitBroadcastReceiver
+ * (CONNECTIVITY_CHANGE / USER_PRESENT) and re-enables FbnsInitBroadcastReceiver / InappFbnsService.
+ */
+private object FbnsEnableAndRegisterFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.facebook.rti.pushv2.inapp.InappFbnsService"),
+        string("android.intent.action.USER_PRESENT"),
+        methodCall(
+            definingClass = "Landroid/content/pm/PackageManager;",
+            name = "setComponentEnabledSetting",
+            returnType = "V",
+        ),
+    ),
+)
+
+/**
  * Dedicated analytics uploaders. They are stable library classes and implement
  * `LX/0pno;` with a void upload method. Keeping the method descriptor validation
  * avoids touching constructors or unrelated code if the obfuscated name changes.
@@ -653,13 +699,37 @@ private fun patchManifest(
     }
 }
 
+private fun patchWorkManagerScheduling() {
+    SystemJobSchedulerScheduleFingerprint.matchAll().forEach { match ->
+        match.method.addInstruction(0, "return-void")
+    }
+    mutableClassDefByOrNull("Lcom/instagram/emergencypush/EmergencyPushPeriodicFetchWorker;")
+        ?.methods
+        ?.firstOrNull { candidate ->
+            candidate.implementation != null &&
+                candidate.returnType == "V" &&
+                candidate.parameterTypes == listOf("Landroid/content/Context;")
+        }
+        ?.addInstruction(0, "return-void")
+}
+
+private fun patchFbnsStarters() {
+    FbnsStartServiceFingerprint.matchAll().forEach { match ->
+        match.method.addInstruction(0, "return-void")
+    }
+    FbnsEnableAndRegisterFingerprint.matchAll().forEach { match ->
+        match.method.addInstruction(0, "return-void")
+    }
+}
+
 @Suppress("unused")
 val disableBackgroundAndTelemetryPatch =
     patch(
         name = "Disable background processes and telemetry",
         description = "Disables background daemons, analytics uploaders, Falco logging, " +
-            "tracking/cross-app providers, neutralizes JobServices/receivers/push services " +
-            "in bytecode and forces component state refresh on every cold start.",
+            "tracking/cross-app providers, blocks WorkManager job scheduling and FBNS " +
+            "runtime starts, neutralizes JobServices/receivers/push services in bytecode " +
+            "and forces component state refresh on every cold start.",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -699,5 +769,7 @@ val disableBackgroundAndTelemetryPatch =
             patchReceivers(pushDisabled)
             patchJobServices(pushDisabled)
             patchServices(pushDisabled)
+            patchWorkManagerScheduling()
+            if (pushDisabled) patchFbnsStarters()
         }
     }
