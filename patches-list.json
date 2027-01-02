@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "patches": [
     {
       "name": "Disable background processes and telemetry",
-      "description": "Disables background daemons, analytics uploaders, Falco logging, tracking/cross-app providers, neutralizes JobServices/receivers/push services in bytecode and forces component state refresh on every cold start.",
+      "description": "Disables background daemons, analytics uploaders, Falco logging, tracking/cross-app providers, blocks WorkManager job scheduling and FBNS runtime starts, neutralizes JobServices/receivers/push services in bytecode and forces component state refresh on every cold start.",
       "default": true,
       "category": null,
       "compatiblePackages": [
